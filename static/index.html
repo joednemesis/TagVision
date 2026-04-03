@@ -1,0 +1,975 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TagVision</title>
+  <link rel="icon" type="image/x-icon" href="/static/favicon.ico">
+  <link rel="icon" type="image/png" sizes="32x32" href="/static/favicon-32x32.png">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: system-ui, sans-serif; background: #f3f4f6; color: #1f2937; min-height: 100vh; }
+
+    /* Header – dunkel wie im Screenshot */
+    header {
+      background: #0f1724;
+      padding: 1.1rem 2rem;
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+    }
+    .header-brand h1   { font-size: 1.3rem; font-weight: 700; color: #fff; letter-spacing: -.01em; }
+    .header-brand sub  { font-size: .78rem; color: #6b7280; display: block; margin-top: .1rem; font-weight: 400; }
+
+    /* Tabs */
+    .tabs { display: flex; gap: .35rem; margin-left: auto; }
+    .tab {
+      background: transparent;
+      border: 1px solid #374151;
+      color: #9ca3af;
+      padding: .4rem 1rem;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: .88rem;
+      transition: background .15s, color .15s, border-color .15s;
+    }
+    .tab:hover  { border-color: #6b7280; color: #d1d5db; }
+    .tab.active { background: #fff; border-color: #fff; color: #0f1724; font-weight: 600; }
+
+    /* Status */
+    .status-dot { width: 10px; height: 10px; border-radius: 50%; background: #374151; flex-shrink: 0; }
+    .status-dot.ok  { background: #10b981; }
+    .status-dot.err { background: #ef4444; }
+    #lm-status-text { font-size: .82rem; color: #6b7280; }
+
+    /* Layout */
+    main { max-width: 1100px; margin: 2rem auto; padding: 0 1.25rem; }
+    .page { display: none; }
+    .page.active { display: block; }
+
+    /* Karten – weiß mit feiner Border, wie im Screenshot */
+    .card {
+      background: #fff;
+      border: 1px solid #e5e7eb;
+      border-radius: 10px;
+      padding: 1.5rem;
+      margin-bottom: 1.25rem;
+      box-shadow: 0 1px 3px #0000000a;
+    }
+    .card h2 {
+      font-size: .72rem;
+      font-weight: 600;
+      color: #6b7280;
+      text-transform: uppercase;
+      letter-spacing: .08em;
+      margin-bottom: 1rem;
+    }
+
+    .row { display: flex; gap: .75rem; align-items: center; flex-wrap: wrap; }
+
+    input[type="text"], select {
+      flex: 1;
+      background: #f9fafb;
+      border: 1px solid #d1d5db;
+      color: #1f2937;
+      padding: .55rem .85rem;
+      border-radius: 6px;
+      font-size: .92rem;
+      min-width: 200px;
+      transition: border-color .15s, box-shadow .15s;
+    }
+    input[type="text"]:focus, select:focus {
+      outline: none;
+      border-color: #0f1724;
+      box-shadow: 0 0 0 3px #0f172420;
+    }
+
+    button {
+      background: #0f1724;
+      color: #fff;
+      border: 1px solid #0f1724;
+      padding: .55rem 1.1rem;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: .92rem;
+      white-space: nowrap;
+      transition: background .15s, opacity .15s;
+    }
+    button:hover    { background: #1f2937; border-color: #1f2937; }
+    button:disabled { opacity: .45; cursor: not-allowed; }
+    button.secondary {
+      background: #fff; color: #374151;
+      border: 1px solid #d1d5db;
+    }
+    button.secondary:hover { background: #f3f4f6; }
+    button.danger {
+      background: #fff; color: #dc2626;
+      border: 1px solid #fca5a5;
+    }
+    button.danger:hover { background: #fef2f2; }
+
+    /* Stats */
+    .stats { display: flex; gap: 2rem; flex-wrap: wrap; }
+    .stat .num   { font-size: 2rem; font-weight: 700; color: #0f1724; }
+    .stat .label { font-size: .78rem; color: #6b7280; margin-top: .1rem; }
+
+    /* Progressbar */
+    .progress-bar-wrap { background: #e5e7eb; border-radius: 99px; height: 8px; overflow: hidden; margin: .75rem 0; }
+    .progress-bar { height: 100%; background: #0f1724; width: 0%; transition: width .3s; border-radius: 99px; }
+
+    /* Log */
+    .log { max-height: 360px; overflow-y: auto; font-size: .82rem; font-family: monospace; background: #f9fafb; border-radius: 6px; border: 1px solid #e5e7eb; }
+    .log-entry {
+      padding: .4rem .7rem;
+      border-bottom: 1px solid #e5e7eb;
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: .6rem;
+      align-items: start;
+    }
+    .log-entry:last-child { border-bottom: none; }
+    .log-entry.error { color: #dc2626; background: #fef2f2; }
+    .log-entry.done  { color: #059669; background: #f0fdf4; }
+    .log-file { color: #6b7280; white-space: nowrap; }
+    .log-kw   { color: #1f2937; word-break: break-word; }
+
+    .badge {
+      font-size: .68rem; padding: .1rem .4rem; border-radius: 99px;
+      background: #dbeafe; color: #1d4ed8; vertical-align: middle;
+    }
+
+    /* Bildliste im Scan */
+    .image-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+      gap: .4rem;
+      max-height: 280px;
+      overflow-y: auto;
+      margin-top: 1rem;
+    }
+    .img-item {
+      background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 6px;
+      padding: .35rem .6rem; font-size: .76rem;
+      display: flex; align-items: center; gap: .4rem; overflow: hidden;
+    }
+    .img-item .dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; background: #d1d5db; }
+    .img-item .dot.done    { background: #10b981; }
+    .img-item .dot.pending { background: #f59e0b; }
+    .img-item span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #374151; }
+
+    /* Index-Seite */
+    .folder-list { margin-top: .75rem; }
+    .folder-row {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: .6rem .75rem;
+      border-bottom: 1px solid #f3f4f6;
+      font-size: .86rem;
+    }
+    .folder-row:last-child { border-bottom: none; }
+    .folder-row .folder-path { color: #6b7280; word-break: break-all; }
+    .folder-row .folder-cnt  { color: #0f1724; font-weight: 600; white-space: nowrap; margin-left: 1rem; }
+    .index-stat-big { font-size: 3rem; font-weight: 700; color: #0f1724; text-align: center; margin: .5rem 0; }
+    .index-stat-lbl { font-size: .82rem; color: #6b7280; text-align: center; }
+    .divider { border: none; border-top: 1px solid #e5e7eb; margin: .75rem 0; }
+
+    /* Suche */
+    .search-controls { display: flex; gap: .75rem; align-items: center; flex-wrap: wrap; margin-bottom: .75rem; }
+    .mode-toggle { display: flex; border: 1px solid #d1d5db; border-radius: 6px; overflow: hidden; }
+    .mode-toggle button {
+      border-radius: 0; border: none;
+      background: #f9fafb; color: #6b7280;
+      padding: .5rem .9rem; font-size: .85rem;
+    }
+    .mode-toggle button.active { background: #0f1724; color: #fff; border-color: #0f1724; }
+
+    .result-info { font-size: .84rem; color: #6b7280; margin-bottom: .75rem; }
+    .result-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+      gap: 1rem;
+    }
+    .result-card {
+      background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 8px;
+      overflow: hidden; cursor: pointer;
+      transition: transform .15s, box-shadow .15s, border-color .15s;
+    }
+    .result-card:hover { transform: translateY(-2px); box-shadow: 0 4px 12px #00000015; border-color: #9ca3af; }
+    .result-card img { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; background: #e5e7eb; }
+    .result-card .rc-info { padding: .5rem .65rem; }
+    .result-card .rc-name { font-size: .76rem; color: #6b7280; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .result-card .rc-kw   { font-size: .72rem; color: #374151; margin-top: .2rem; line-height: 1.4; max-height: 3.5em; overflow: hidden; }
+
+    /* Lightbox */
+    .lightbox {
+      display: none; position: fixed; inset: 0; background: #00000088;
+      z-index: 100; align-items: center; justify-content: center;
+    }
+    .lightbox.open { display: flex; }
+    .lb-inner {
+      background: #fff; border-radius: 12px; max-width: 90vw; max-height: 90vh;
+      overflow: auto; padding: 1.75rem; position: relative;
+      box-shadow: 0 20px 60px #00000030;
+    }
+    .lb-inner img { max-width: 70vw; max-height: 60vh; object-fit: contain; display: block; margin: 0 auto 1rem; border-radius: 6px; }
+    .lb-name { font-weight: 600; margin-bottom: .5rem; color: #0f1724; }
+    .lb-kw   { font-size: .85rem; color: #374151; line-height: 1.8; }
+    .lb-close {
+      position: absolute; top: 1rem; right: 1rem;
+      background: #1f2937; border: none; color: #fff;
+      border-radius: 50%; width: 36px; height: 36px;
+      font-size: 1.1rem; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .lb-close:hover { background: #374151; }
+
+    button.active-backend { background: #0f1724; color: #fff; border-color: #0f1724; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="header-brand">
+    <h1>TagVision</h1>
+    <sub>KI-Bildverschlagwortung &amp; Suche</sub>
+  </div>
+  <div class="status-dot" id="lm-dot" style="margin-left:1.5rem"></div>
+  <span id="lm-status-text"></span>
+  <div class="tabs">
+    <button class="tab active" data-i18n="tab_tag" onclick="showPage('page-tag', this)"></button>
+    <button class="tab"        data-i18n="tab_index" onclick="showPage('page-index', this)"></button>
+    <button class="tab"        data-i18n="tab_search" onclick="showPage('page-search', this); loadIndexStats()"></button>
+    <button class="tab"        data-i18n="tab_settings" onclick="showPage('page-settings', this); loadSettings()"></button>
+  </div>
+</header>
+
+<main>
+
+<!-- ===================== SEITE: VERSCHLAGWORTEN ===================== -->
+<div class="page active" id="page-tag">
+
+  <div class="card">
+    <h2 id="model-card-title"></h2>
+    <div class="row">
+      <select id="model-select"><option value="" data-i18n="model_select_placeholder"></option></select>
+      <button class="secondary" data-i18n="btn_load_models" onclick="loadModels()"></button>
+      <button class="secondary" data-i18n="btn_test_conn" onclick="checkLmStudio()"></button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2 data-i18n="section_folder"></h2>
+    <div class="row">
+      <input type="text" id="folder-path" data-i18n-ph="placeholder_folder" />
+      <button data-i18n="btn_scan" onclick="scanFolder()"></button>
+    </div>
+  </div>
+
+  <div class="card hidden" id="stats-card">
+    <h2 data-i18n="section_overview"></h2>
+    <div class="stats" style="margin-bottom:1rem">
+      <div class="stat"><div class="num" id="stat-total">0</div><div class="label" data-i18n="stat_total"></div></div>
+      <div class="stat"><div class="num" id="stat-pending">0</div><div class="label" data-i18n="stat_pending"></div></div>
+      <div class="stat"><div class="num" id="stat-done">0</div><div class="label" data-i18n="stat_done"></div></div>
+    </div>
+    <div class="row">
+      <button id="btn-start"  data-i18n="btn_start_proc" onclick="startProcessing()"></button>
+      <button id="btn-pause"  data-i18n="btn_pause" onclick="togglePause()" class="secondary hidden"></button>
+      <button id="btn-stop"   data-i18n="btn_stop" onclick="stopProcessing()" class="danger hidden"></button>
+    </div>
+    <div class="image-grid" id="image-grid" style="margin-top:1rem"></div>
+  </div>
+
+  <div class="card hidden" id="progress-card">
+    <h2 data-i18n="section_progress"></h2>
+    <div style="display:flex;justify-content:space-between;font-size:.85rem;color:#888;margin-bottom:.3rem">
+      <span id="progress-text">0 / 0</span>
+      <span id="progress-pct">0 %</span>
+    </div>
+    <div class="progress-bar-wrap"><div class="progress-bar" id="progress-bar"></div></div>
+    <div class="log" id="log"></div>
+  </div>
+
+</div><!-- /page-tag -->
+
+
+<!-- ===================== SEITE: INDEX ===================== -->
+<div class="page" id="page-index">
+
+  <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:.85rem 1.1rem;margin-bottom:1.25rem;font-size:.88rem;color:#166534" data-i18n-html="hint_auto_index"></div>
+
+  <div class="card">
+    <h2 data-i18n="section_build_index"></h2>
+    <p style="font-size:.88rem;color:#888;margin-bottom:1rem" data-i18n="desc_build_index"></p>
+    <div class="row">
+      <input type="text" id="index-folder-path" data-i18n-ph="placeholder_folder" />
+      <button data-i18n="btn_build_index" onclick="buildIndex()"></button>
+    </div>
+    <div id="index-build-result" style="margin-top:.75rem;font-size:.88rem;"></div>
+  </div>
+
+  <div class="card">
+    <h2 data-i18n="section_index_status"></h2>
+    <button class="secondary" data-i18n="btn_refresh" onclick="loadIndexStats()" style="margin-bottom:1rem"></button>
+    <div class="index-stat-big" id="idx-total">–</div>
+    <div class="index-stat-lbl" data-i18n="lbl_in_index"></div>
+    <div class="folder-list" id="idx-folder-list"></div>
+  </div>
+
+  <div class="card">
+    <h2 data-i18n="section_cleanup"></h2>
+    <p style="font-size:.88rem;color:#6b7280;margin-bottom:1rem" data-i18n="desc_cleanup"></p>
+    <div class="row">
+      <button class="secondary" data-i18n="btn_cleanup" onclick="cleanupIndex()"></button>
+      <span id="cleanup-result" style="font-size:.88rem;color:#6b7280"></span>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2 data-i18n="section_reset_index"></h2>
+    <p style="font-size:.88rem;color:#6b7280;margin-bottom:1rem" data-i18n="desc_reset_index"></p>
+    <button class="danger" data-i18n="btn_clear_index" onclick="clearIndex()"></button>
+  </div>
+
+</div><!-- /page-index -->
+
+
+<!-- ===================== SEITE: SUCHE ===================== -->
+<div class="page" id="page-search">
+
+  <div class="card">
+    <h2 data-i18n="section_search"></h2>
+    <div class="search-controls">
+      <input type="text" id="search-input" data-i18n-ph="placeholder_search"
+             style="flex:1" onkeydown="if(event.key==='Enter') doSearch()" />
+      <div class="mode-toggle">
+        <button id="mode-and" class="active" onclick="setMode('and')">AND</button>
+        <button id="mode-or"               onclick="setMode('or')">OR</button>
+      </div>
+      <button data-i18n="btn_search" onclick="doSearch()"></button>
+    </div>
+    <div style="font-size:.8rem;color:#666" data-i18n="search_hint"></div>
+  </div>
+
+  <div class="card hidden" id="search-results-card">
+    <h2 data-i18n="section_results"></h2>
+    <div class="result-info" id="result-info"></div>
+    <div class="result-grid" id="result-grid"></div>
+  </div>
+
+</div><!-- /page-search -->
+
+
+<!-- ===================== SEITE: EINSTELLUNGEN ===================== -->
+<div class="page" id="page-settings">
+
+  <div class="card">
+    <h2 data-i18n="section_backend"></h2>
+    <div style="display:flex;gap:.5rem;margin-bottom:1.25rem;flex-wrap:wrap">
+      <button class="secondary" id="btn-backend-lm"    onclick="selectBackend('lm-studio')">LM Studio</button>
+      <button class="secondary" id="btn-backend-vllm"  onclick="selectBackend('vllm')">vLLM</button>
+      <button class="secondary" id="btn-backend-other" data-i18n="btn_backend_other" onclick="selectBackend('other')"></button>
+    </div>
+    <div id="vllm-hint" class="hidden" style="font-size:.8rem;background:#fffbeb;border:1px solid #fcd34d;color:#92400e;padding:.6rem .9rem;border-radius:6px;margin-bottom:1rem" data-i18n="vllm_hint"></div>
+    <div class="row" style="margin-bottom:.75rem">
+      <label style="min-width:80px;font-size:.88rem;color:#6b7280">Base URL</label>
+      <input type="text" id="cfg-base-url" placeholder="http://localhost:1234/v1" />
+    </div>
+    <div class="row">
+      <label style="min-width:80px;font-size:.88rem;color:#6b7280">API Key</label>
+      <input type="text" id="cfg-api-key" placeholder="lm-studio" />
+    </div>
+  </div>
+
+  <div class="card">
+    <h2 data-i18n="section_img_folder"></h2>
+    <p style="font-size:.85rem;color:#6b7280;margin-bottom:.75rem" data-i18n="desc_img_folder"></p>
+    <div class="row">
+      <input type="text" id="cfg-image-folder" data-i18n-ph="placeholder_folder" />
+    </div>
+  </div>
+
+  <div class="card">
+    <h2 data-i18n="section_language"></h2>
+    <div style="display:flex;gap:.5rem">
+      <button class="secondary" id="btn-lang-de" onclick="selectLang('de')">Deutsch</button>
+      <button class="secondary" id="btn-lang-en" onclick="selectLang('en')">English</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="row">
+      <button data-i18n="btn_save_settings" onclick="saveSettings()"></button>
+      <button class="secondary" data-i18n="btn_test_conn" onclick="testConnection()"></button>
+      <span id="settings-status" style="font-size:.85rem;color:#6b7280"></span>
+    </div>
+  </div>
+
+</div><!-- /page-settings -->
+
+</main>
+
+<!-- Lightbox -->
+<div class="lightbox" id="lightbox" onclick="closeLightbox(event)">
+  <div class="lb-inner">
+    <button class="lb-close" onclick="closeLightbox()">✕</button>
+    <img id="lb-img" src="" alt="">
+    <div class="lb-name" id="lb-name"></div>
+    <div class="lb-kw"   id="lb-kw"></div>
+  </div>
+</div>
+
+<script>
+  // ---- i18n ----
+  const translations = {
+    de: {
+      tab_tag: "Verschlagworten", tab_index: "Index", tab_search: "Suche", tab_settings: "Einstellungen",
+      model_select_placeholder: "-- Modell auswählen --",
+      btn_load_models: "Modelle laden", btn_test_conn: "Verbindung testen",
+      section_folder: "Bildordner", placeholder_folder: "z.B. C:\\Users\\Du\\Bilder\\ComfyUI",
+      btn_scan: "Scannen",
+      section_overview: "Übersicht",
+      stat_total: "Bilder gesamt", stat_pending: "Noch offen", stat_done: "Bereits verarbeitet",
+      btn_start_proc: "Verarbeitung starten", btn_pause: "Pausieren", btn_resume: "Fortsetzen", btn_stop: "Stoppen",
+      section_progress: "Fortschritt",
+      hint_auto_index: "<strong>Hinweis:</strong> Bilder die über \"Verschlagworten\" verarbeitet werden, landen automatisch im Index. \"Index aufbauen\" ist nur nötig für Bilder, die bereits eine <code>.txt</code>-Datei haben aber noch nicht in der Datenbank sind (z.B. nach dem ersten Start oder nach dem Zurücksetzen).",
+      section_build_index: "Index aufbauen",
+      desc_build_index: "Liest alle vorhandenen .txt-Dateien eines Ordners ein und schreibt sie in die Datenbank. Bereits vorhandene Einträge werden aktualisiert.",
+      btn_build_index: "Index aufbauen",
+      section_index_status: "Index-Status", btn_refresh: "Aktualisieren", lbl_in_index: "Bilder im Index",
+      section_cleanup: "Index bereinigen",
+      desc_cleanup: "Prüft alle Einträge in der Datenbank und entfernt Bilder, die nicht mehr auf der Festplatte existieren. Nützlich wenn du Bilder nachträglich aus dem Ordner gelöscht hast. Die verbleibenden Einträge und .txt-Dateien werden nicht verändert.",
+      btn_cleanup: "Index bereinigen",
+      section_reset_index: "Index zurücksetzen",
+      desc_reset_index: "Löscht den gesamten Index. Die .txt-Dateien bleiben erhalten – der Index kann danach neu aufgebaut werden.",
+      btn_clear_index: "Index komplett leeren",
+      section_search: "Bildersuche", placeholder_search: "z.B. Drache, Feuer, Fantasy", btn_search: "Suchen",
+      search_hint: "AND = alle Begriffe müssen vorkommen\u00a0|\u00a0OR = mindestens einer muss vorkommen\u00a0|\u00a0Mehrere Begriffe kommagetrennt eingeben",
+      section_results: "Ergebnisse",
+      section_backend: "KI-Backend", btn_backend_other: "Andere",
+      vllm_hint: "Hinweis: vLLM läuft standardmäßig auf Port 8000. TagVision nutzt Port 7842 – kein Konflikt.",
+      section_img_folder: "Standard-Bildordner",
+      desc_img_folder: "Wird beim Start automatisch in \"Verschlagworten\" und \"Index\" vorausgefüllt.",
+      section_language: "Sprache",
+      btn_save_settings: "Einstellungen speichern",
+      // JS messages
+      msg_not_connected: "nicht verbunden", msg_connecting: "Verbinde...",
+      msg_not_reachable: "nicht erreichbar",
+      msg_error: "Fehler", msg_connected: "verbunden",
+      msg_models: "Modell", msg_models_pl: "Modelle",
+      msg_no_model: "Bitte zuerst ein Modell auswählen.",
+      msg_no_folder: "Bitte Ordnerpfad eingeben.",
+      msg_no_model_loaded: "Kein Modell geladen",
+      msg_load_error: "Fehler beim Laden",
+      msg_done: "Fertig! {n} Bilder verarbeitet.",
+      msg_stopped: "Gestoppt nach {n} Bildern.",
+      msg_interrupted: "Verbindung unterbrochen.",
+      msg_no_results: "Keine Treffer.",
+      msg_results: "{n} Bild gefunden für: \"{q}\" [{mode}]",
+      msg_results_pl: "{n} Bilder gefunden für: \"{q}\" [{mode}]",
+      msg_indexing: "Indiziert...", msg_indexed: "{n} Bilder erfolgreich indiziert.",
+      msg_index_error: "Fehler: ",
+      msg_checking: "Prüfe...", msg_all_clean: "Alles sauber – keine verwaisten Einträge gefunden.",
+      msg_removed: "{n} verwaiste Einträge entfernt.",
+      msg_saving: "Speichert...", msg_saved: "Gespeichert.", msg_save_error: "Fehler beim Speichern.",
+      msg_testing: "Teste Verbindung...",
+      confirm_clear: "Index wirklich komplett leeren? Die .txt-Dateien bleiben erhalten.",
+      msg_all_processed: "Alle Bilder verarbeitet",
+      model_label_suffix: " – Modellauswahl",
+    },
+    en: {
+      tab_tag: "Tagging", tab_index: "Index", tab_search: "Search", tab_settings: "Settings",
+      model_select_placeholder: "-- Select model --",
+      btn_load_models: "Load Models", btn_test_conn: "Test Connection",
+      section_folder: "Image Folder", placeholder_folder: "e.g. C:\\Users\\You\\Images\\ComfyUI",
+      btn_scan: "Scan",
+      section_overview: "Overview",
+      stat_total: "Total Images", stat_pending: "Pending", stat_done: "Already processed",
+      btn_start_proc: "Start Processing", btn_pause: "Pause", btn_resume: "Resume", btn_stop: "Stop",
+      section_progress: "Progress",
+      hint_auto_index: "<strong>Note:</strong> Images processed via \"Tagging\" are automatically added to the index. \"Build Index\" is only needed for images that already have a <code>.txt</code> file but are not yet in the database (e.g. after first launch or after resetting).",
+      section_build_index: "Build Index",
+      desc_build_index: "Reads all existing .txt files in a folder and writes them to the database. Existing entries will be updated.",
+      btn_build_index: "Build Index",
+      section_index_status: "Index Status", btn_refresh: "Refresh", lbl_in_index: "Images in Index",
+      section_cleanup: "Clean Up Index",
+      desc_cleanup: "Checks all entries in the database and removes images that no longer exist on disk. Useful when you have deleted images from the folder. Remaining entries and .txt files are not affected.",
+      btn_cleanup: "Clean Up Index",
+      section_reset_index: "Reset Index",
+      desc_reset_index: "Deletes the entire index. The .txt files are preserved – the index can be rebuilt afterwards.",
+      btn_clear_index: "Clear Entire Index",
+      section_search: "Image Search", placeholder_search: "e.g. Dragon, Fire, Fantasy", btn_search: "Search",
+      search_hint: "AND = all terms must appear\u00a0|\u00a0OR = at least one must appear\u00a0|\u00a0Enter multiple terms separated by commas",
+      section_results: "Results",
+      section_backend: "AI Backend", btn_backend_other: "Other",
+      vllm_hint: "Note: vLLM runs on port 8000 by default. TagVision uses port 7842 – no conflict.",
+      section_img_folder: "Default Image Folder",
+      desc_img_folder: "Automatically pre-filled in \"Tagging\" and \"Index\" on startup.",
+      section_language: "Language",
+      btn_save_settings: "Save Settings",
+      // JS messages
+      msg_not_connected: "not connected", msg_connecting: "Connecting...",
+      msg_not_reachable: "not reachable",
+      msg_error: "Error", msg_connected: "connected",
+      msg_models: "model", msg_models_pl: "models",
+      msg_no_model: "Please select a model first.",
+      msg_no_folder: "Please enter a folder path.",
+      msg_no_model_loaded: "No model loaded",
+      msg_load_error: "Error loading",
+      msg_done: "Done! {n} images processed.",
+      msg_stopped: "Stopped after {n} images.",
+      msg_interrupted: "Connection interrupted.",
+      msg_no_results: "No results.",
+      msg_results: "{n} image found for: \"{q}\" [{mode}]",
+      msg_results_pl: "{n} images found for: \"{q}\" [{mode}]",
+      msg_indexing: "Indexing...", msg_indexed: "{n} images successfully indexed.",
+      msg_index_error: "Error: ",
+      msg_checking: "Checking...", msg_all_clean: "All clean – no orphaned entries found.",
+      msg_removed: "{n} orphaned entries removed.",
+      msg_saving: "Saving...", msg_saved: "Saved.", msg_save_error: "Error saving.",
+      msg_testing: "Testing connection...",
+      confirm_clear: "Really clear the entire index? The .txt files will be preserved.",
+      msg_all_processed: "All images processed",
+      model_label_suffix: " – Model",
+    }
+  };
+
+  let currentLang = 'de';
+
+  function t(key, vars) {
+    let str = (translations[currentLang] || translations.de)[key] || key;
+    if (vars) Object.entries(vars).forEach(([k, v]) => { str = str.replace(`{${k}}`, v); });
+    return str;
+  }
+
+  function setLang(lang) {
+    currentLang = lang;
+    // Alle data-i18n Elemente aktualisieren
+    document.querySelectorAll('[data-i18n]').forEach(el => {
+      el.textContent = t(el.dataset.i18n);
+    });
+    document.querySelectorAll('[data-i18n-ph]').forEach(el => {
+      el.placeholder = t(el.dataset.i18nPh);
+    });
+    document.querySelectorAll('[data-i18n-html]').forEach(el => {
+      el.innerHTML = t(el.dataset.i18nHtml);
+    });
+    // Sprachumschalter-Buttons hervorheben
+    document.getElementById('btn-lang-de').classList.toggle('active-backend', lang === 'de');
+    document.getElementById('btn-lang-en').classList.toggle('active-backend', lang === 'en');
+    // Header-Status aktualisieren
+    updateStatusText();
+    // Modell-Karten-Titel aktualisieren
+    applyFolderFromSettings();
+  }
+
+  function updateStatusText() {
+    const dot = document.getElementById('lm-dot');
+    const connected = dot.classList.contains('ok');
+    const label = backendLabel();
+    document.getElementById('lm-status-text').textContent = connected
+      ? `${label}: ${t('msg_connected')}`
+      : `${label}: ${t('msg_not_connected')}`;
+  }
+
+  function selectLang(lang) {
+    setLang(lang);
+  }
+
+  let searchMode = 'and';
+
+  // ---- Tab-Navigation ----
+  function showPage(id, btn) {
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+    btn.classList.add('active');
+  }
+
+  // ---- LM Studio ----
+  async function checkLmStudio() {
+    const dot = document.getElementById('lm-dot');
+    const txt = document.getElementById('lm-status-text');
+    txt.textContent = t('msg_connecting');
+    dot.className = 'status-dot';
+    const res = await fetch('/api/models').catch(() => null);
+    if (!res || !res.ok) {
+      dot.className = 'status-dot err';
+      txt.textContent = `${backendLabel()}: ${t('msg_not_reachable')}`;
+      return;
+    }
+    const data = await res.json();
+    if (data.error) {
+      dot.className = 'status-dot err';
+      txt.textContent = `${backendLabel()}: ${t('msg_error')} – ` + data.error;
+    } else {
+      dot.className = 'status-dot ok';
+      const mLabel = data.models.length === 1 ? t('msg_models') : t('msg_models_pl');
+      txt.textContent = `${backendLabel()}: ${t('msg_connected')} (${data.models.length} ${mLabel})`;
+    }
+  }
+
+  function backendLabel() {
+    return { 'lm-studio': 'LM Studio', 'vllm': 'vLLM', 'other': 'Backend' }[currentBackend] || 'Backend';
+  }
+
+  async function loadModels() {
+    const sel = document.getElementById('model-select');
+    sel.innerHTML = '<option value="">Laden...</option>';
+    const res = await fetch('/api/models').catch(() => null);
+    if (!res) { sel.innerHTML = `<option value="">${t('msg_load_error')}</option>`; return; }
+    const data = await res.json();
+    if (!data.models || data.models.length === 0) {
+      sel.innerHTML = `<option value="">${t('msg_no_model_loaded')}</option>`;
+      return;
+    }
+    sel.innerHTML = data.models.map(m => `<option value="${m}">${m}</option>`).join('');
+    document.getElementById('lm-dot').className = 'status-dot ok';
+    const mLabel = data.models.length === 1 ? t('msg_models') : t('msg_models_pl');
+    document.getElementById('lm-status-text').textContent =
+      `${backendLabel()}: ${t('msg_connected')} (${data.models.length} ${mLabel})`;
+  }
+
+  // ---- Ordner scannen ----
+  async function scanFolder() {
+    const path = document.getElementById('folder-path').value.trim();
+    if (!path) { alert(t('msg_no_folder')); return; }
+    const res = await fetch('/api/scan', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ folder_path: path })
+    });
+    const data = await res.json();
+    if (data.error) { alert('Fehler: ' + data.error); return; }
+
+    document.getElementById('stat-total').textContent   = data.total;
+    document.getElementById('stat-pending').textContent = data.pending;
+    document.getElementById('stat-done').textContent    = data.total - data.pending;
+
+    const btn = document.getElementById('btn-start');
+    btn.disabled = data.pending === 0;
+    btn.textContent = data.pending === 0 ? t('msg_all_processed') : t('btn_start_proc');
+
+    renderImageGrid(data.images);
+    document.getElementById('stats-card').classList.remove('hidden');
+    document.getElementById('progress-card').classList.add('hidden');
+    document.getElementById('log').innerHTML = '';
+  }
+
+  function renderImageGrid(images) {
+    document.getElementById('image-grid').innerHTML = images.map(img => `
+      <div class="img-item" title="${img.name}">
+        <div class="dot ${img.has_txt ? 'done' : 'pending'}"></div>
+        <span>${img.name}</span>
+        ${img.has_comfy_prompt ? '<span class="badge">CP</span>' : ''}
+      </div>`).join('');
+  }
+
+  // ---- Verarbeitung ----
+  let activeEventSource = null;
+  let isPaused = false;
+
+  function startProcessing() {
+    const path  = document.getElementById('folder-path').value.trim();
+    const model = document.getElementById('model-select').value;
+    if (!model) { alert(t('msg_no_model')); return; }
+
+    document.getElementById('progress-card').classList.remove('hidden');
+    document.getElementById('btn-start').disabled = true;
+    document.getElementById('btn-pause').classList.remove('hidden');
+    document.getElementById('btn-stop').classList.remove('hidden');
+    isPaused = false;
+    document.getElementById('btn-pause').textContent = t('btn_pause');
+    const log = document.getElementById('log');
+    log.innerHTML = '';
+
+    const url = `/api/process?folder_path=${encodeURIComponent(path)}&model_name=${encodeURIComponent(model)}`;
+    activeEventSource = new EventSource(url);
+
+    activeEventSource.onmessage = (e) => {
+      const d = JSON.parse(e.data);
+      if (d.type === 'start') {
+        setProgress(0, d.total);
+      } else if (d.type === 'progress') {
+        setProgress(d.current, d.total);
+        addLog(d.file, d.keywords, d.had_comfy, false, false, d.duration);
+        markImageDone(d.file);
+      } else if (d.type === 'error') {
+        addLog(d.file, 'FEHLER: ' + d.error, false, true);
+      } else if (d.type === 'stopped') {
+        addLog('', t('msg_stopped', {n: d.done}), false, false, true);
+        finishProcessing();
+      } else if (d.type === 'done') {
+        addLog('', t('msg_done', {n: d.total}), false, false, true);
+        finishProcessing();
+      }
+    };
+    activeEventSource.onerror = () => {
+      addLog('', t('msg_interrupted'), false, true);
+      finishProcessing();
+    };
+  }
+
+  function finishProcessing() {
+    if (activeEventSource) { activeEventSource.close(); activeEventSource = null; }
+    document.getElementById('btn-pause').classList.add('hidden');
+    document.getElementById('btn-stop').classList.add('hidden');
+    document.getElementById('btn-start').disabled = false;
+    document.getElementById('btn-start').textContent = t('btn_start_proc');
+  }
+
+  async function togglePause() {
+    const btn = document.getElementById('btn-pause');
+    if (!isPaused) {
+      await fetch('/api/process/pause', { method: 'POST' });
+      isPaused = true;
+      btn.textContent = t('btn_resume');
+      btn.classList.remove('secondary');
+    } else {
+      await fetch('/api/process/resume', { method: 'POST' });
+      isPaused = false;
+      btn.textContent = t('btn_pause');
+      btn.classList.add('secondary');
+    }
+  }
+
+  async function stopProcessing() {
+    await fetch('/api/process/stop', { method: 'POST' });
+  }
+
+  function setProgress(current, total) {
+    const pct = total > 0 ? Math.round(current / total * 100) : 0;
+    document.getElementById('progress-bar').style.width = pct + '%';
+    document.getElementById('progress-text').textContent = `${current} / ${total}`;
+    document.getElementById('progress-pct').textContent  = pct + ' %';
+  }
+
+  function addLog(file, text, hadComfy, isError, isDone, duration) {
+    const log = document.getElementById('log');
+    const cls  = isError ? 'error' : isDone ? 'done' : '';
+    const badge = hadComfy ? ' <span class="badge">ComfyUI-Prompt</span>' : '';
+    const time  = duration != null ? ` <span style="color:#9ca3af">(${duration}s)</span>` : '';
+    log.innerHTML += `
+      <div class="log-entry ${cls}">
+        <span class="log-file">${file}${badge}${time}</span>
+        <span class="log-kw">${text}</span>
+      </div>`;
+    log.scrollTop = log.scrollHeight;
+  }
+
+  function markImageDone(filename) {
+    document.querySelectorAll('#image-grid .img-item').forEach(item => {
+      if (item.title === filename) item.querySelector('.dot').className = 'dot done';
+    });
+  }
+
+  // ---- Index ----
+  async function loadIndexStats() {
+    const res = await fetch('/api/index/stats');
+    const data = await res.json();
+    document.getElementById('idx-total').textContent = data.total;
+    const list = document.getElementById('idx-folder-list');
+    if (data.folders.length === 0) {
+      list.innerHTML = `<div style="color:#666;padding:.75rem;font-size:.85rem">${currentLang === 'en' ? 'No folders indexed yet.' : 'Noch keine Ordner indiziert.'}</div>`;
+      return;
+    }
+    list.innerHTML = '<hr class="divider">' + data.folders.map(f => `
+      <div class="folder-row">
+        <span class="folder-path">${f.folder}</span>
+        <span class="folder-cnt">${f.cnt} Bilder</span>
+      </div>`).join('');
+  }
+
+  async function buildIndex() {
+    const path = document.getElementById('index-folder-path').value.trim();
+    if (!path) { alert(t('msg_no_folder')); return; }
+    const result = document.getElementById('index-build-result');
+    result.textContent = t('msg_indexing');
+    result.style.color = '#888';
+    const res = await fetch('/api/index/build', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ folder_path: path })
+    });
+    const data = await res.json();
+    if (data.error) {
+      result.textContent = t('msg_index_error') + data.error;
+      result.style.color = '#dc2626';
+    } else {
+      result.textContent = t('msg_indexed', {n: data.indexed});
+      result.style.color = '#059669';
+      loadIndexStats();
+    }
+  }
+
+  async function cleanupIndex() {
+    const result = document.getElementById('cleanup-result');
+    result.textContent = t('msg_checking');
+    result.style.color = '#6b7280';
+    const res = await fetch('/api/index/cleanup', { method: 'POST' });
+    const data = await res.json();
+    if (data.removed === 0) {
+      result.textContent = t('msg_all_clean');
+      result.style.color = '#059669';
+    } else {
+      result.textContent = t('msg_removed', {n: data.removed});
+      result.style.color = '#d97706';
+    }
+    loadIndexStats();
+  }
+
+  async function clearIndex() {
+    if (!confirm(t('confirm_clear'))) return;
+    await fetch('/api/index/clear', { method: 'POST' });
+    loadIndexStats();
+  }
+
+  // ---- Suche ----
+  function setMode(m) {
+    searchMode = m;
+    document.getElementById('mode-and').classList.toggle('active', m === 'and');
+    document.getElementById('mode-or').classList.toggle('active',  m === 'or');
+  }
+
+  async function doSearch() {
+    const q = document.getElementById('search-input').value.trim();
+    if (!q) return;
+    const res = await fetch(`/api/search?q=${encodeURIComponent(q)}&mode=${searchMode}`);
+    const data = await res.json();
+
+    document.getElementById('search-results-card').classList.remove('hidden');
+    const resKey = data.count === 1 ? 'msg_results' : 'msg_results_pl';
+    document.getElementById('result-info').textContent =
+      t(resKey, {n: data.count, q, mode: searchMode.toUpperCase()});
+
+    const grid = document.getElementById('result-grid');
+    if (data.results.length === 0) {
+      grid.innerHTML = `<div style="color:#888;padding:1rem">${t('msg_no_results')}</div>`;
+      return;
+    }
+    grid.innerHTML = data.results.map(r => `
+      <div class="result-card"
+           data-path="${encodeURIComponent(r.path)}"
+           data-name="${r.filename.replace(/"/g, '&quot;')}"
+           data-kw="${r.keywords.replace(/"/g, '&quot;')}"
+           onclick="openLightboxFromCard(this)">
+        <img src="/api/thumbnail?path=${encodeURIComponent(r.path)}" alt="${r.filename}" loading="lazy">
+        <div class="rc-info">
+          <div class="rc-name">${r.filename}</div>
+          <div class="rc-kw">${r.keywords}</div>
+        </div>
+      </div>`).join('');
+  }
+
+  // ---- Lightbox ----
+  function openLightboxFromCard(el) {
+    const path = el.dataset.path;
+    document.getElementById('lb-img').src  = `/api/thumbnail?path=${path}&max_size=800`;
+    document.getElementById('lb-name').textContent = decodeURIComponent(el.dataset.name);
+    document.getElementById('lb-kw').textContent   = el.dataset.kw;
+    document.getElementById('lightbox').classList.add('open');
+  }
+
+  function closeLightbox(e) {
+    if (!e || e.target === document.getElementById('lightbox') || e.target.classList.contains('lb-close')) {
+      document.getElementById('lightbox').classList.remove('open');
+    }
+  }
+
+  // ---- Einstellungen ----
+  const BACKENDS = {
+    'lm-studio': { url: 'http://localhost:1234/v1', key: 'lm-studio' },
+    'vllm':      { url: 'http://localhost:8001/v1', key: 'EMPTY' },
+    'other':     { url: '', key: '' },
+  };
+
+  let currentBackend = 'lm-studio';
+
+  function selectBackend(b) {
+    currentBackend = b;
+    ['lm-studio','vllm','other'].forEach(x => {
+      document.getElementById(`btn-backend-${x === 'lm-studio' ? 'lm' : x}`).classList.toggle('active-backend', x === b);
+    });
+    if (BACKENDS[b].url) document.getElementById('cfg-base-url').value = BACKENDS[b].url;
+    if (BACKENDS[b].key) document.getElementById('cfg-api-key').value  = BACKENDS[b].key;
+    document.getElementById('vllm-hint').classList.toggle('hidden', b !== 'vllm');
+  }
+
+  async function loadSettings(applyLanguage = false) {
+    const res = await fetch('/api/settings');
+    const cfg = await res.json();
+    currentBackend = cfg.backend || 'lm-studio';
+    document.getElementById('cfg-base-url').value     = cfg.base_url     || '';
+    document.getElementById('cfg-api-key').value      = cfg.api_key      || '';
+    document.getElementById('cfg-image-folder').value = cfg.image_folder || '';
+    ['lm-studio','vllm','other'].forEach(x => {
+      document.getElementById(`btn-backend-${x === 'lm-studio' ? 'lm' : x}`)
+        .classList.toggle('active-backend', x === currentBackend);
+    });
+    document.getElementById('vllm-hint').classList.toggle('hidden', currentBackend !== 'vllm');
+    if (applyLanguage) setLang(cfg.language || 'de');
+  }
+
+  async function saveSettings() {
+    const status = document.getElementById('settings-status');
+    status.textContent = t('msg_saving');
+    status.style.color = '#6b7280';
+    const res = await fetch('/api/settings', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        backend:      currentBackend,
+        base_url:     document.getElementById('cfg-base-url').value.trim(),
+        api_key:      document.getElementById('cfg-api-key').value.trim(),
+        image_folder: document.getElementById('cfg-image-folder').value.trim(),
+        language:     currentLang,
+      })
+    });
+    const data = await res.json();
+    if (data.ok) {
+      status.textContent = t('msg_saved');
+      status.style.color = '#059669';
+      applyFolderFromSettings();
+    } else {
+      status.textContent = t('msg_save_error');
+      status.style.color = '#dc2626';
+    }
+  }
+
+  async function testConnection() {
+    const status = document.getElementById('settings-status');
+    status.textContent = t('msg_testing');
+    status.style.color = '#6b7280';
+    const res = await fetch('/api/models').catch(() => null);
+    if (!res) { status.textContent = t('msg_not_reachable'); status.style.color = '#dc2626'; return; }
+    const data = await res.json();
+    if (data.error) {
+      status.textContent = `${t('msg_error')}: ` + data.error;
+      status.style.color = '#dc2626';
+    } else {
+      const mLabel = data.models.length === 1 ? t('msg_models') : t('msg_models_pl');
+      status.textContent = `${t('msg_connected')} – ${data.models.length} ${mLabel}`;
+      status.style.color = '#059669';
+      document.getElementById('lm-dot').className = 'status-dot ok';
+      document.getElementById('lm-status-text').textContent =
+        `${backendLabel()}: ${t('msg_connected')}`;
+    }
+  }
+
+  function applyFolderFromSettings() {
+    const folder  = document.getElementById('cfg-image-folder').value.trim();
+    if (folder) {
+      document.getElementById('folder-path').value       = folder;
+      document.getElementById('index-folder-path').value = folder;
+    }
+    const labels = { 'lm-studio': 'LM Studio', 'vllm': 'vLLM', 'other': backendLabel() };
+    document.getElementById('model-card-title').textContent =
+      (labels[currentBackend] || backendLabel()) + t('model_label_suffix');
+  }
+
+  // Start – erst Settings laden (kennt Backend-Name), dann Modelle
+  loadIndexStats();
+  loadSettings(true).then(() => { applyFolderFromSettings(); loadModels(); });
+</script>
+</body>
+</html>

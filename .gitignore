@@ -1,0 +1,12 @@
+# Python
+venv/
+__pycache__/
+*.pyc
+*.pyo
+
+# TagVision – nutzerspezifische Daten
+config.json
+picture_index.db
+
+# Temporäre Dateien
+*.tmp
