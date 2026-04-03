@@ -36,7 +36,7 @@ TagVision verbindet sich mit einem lokalen Vision-KI-Modell, analysiert Bilder, 
 |---|---|---|
 | ![Tab Verschlagworten](docs/screenshot-tagging.png) | ![Tab Suche](docs/screenshot-search.png) | ![Tab Index](docs/screenshot-index.png) |
 
-> 📷 *Screenshots folgen — einfach die App starten und selbst ausprobieren!*
+> 📷 Du willst solche Bilder selbst erzeugen? Dann schau dir mein [3DStickman LoRA auf CivitAI](https://civitai.com/models/2498672/3dstickmanzit) an!*
 
 ---
 

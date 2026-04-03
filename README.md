@@ -36,7 +36,7 @@ TagVision connects to a local vision AI model, analyzes your images, generates d
 |---|---|---|
 | ![Tagging tab](docs/screenshot-tagging.png) | ![Search tab](docs/screenshot-search.png) | ![Index tab](docs/screenshot-index.png) |
 
-> 📷 *Screenshots coming soon — run the app and see for yourself!*
+> 📷 Want to generate images like these yourself? Check out my [3DStickman LoRA on CivitAI](https://civitai.com/models/2498672/3dstickmanzit)!*
 
 ---
 
