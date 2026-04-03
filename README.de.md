@@ -17,6 +17,8 @@ TagVision verbindet sich mit einem lokalen Vision-KI-Modell, analysiert Bilder, 
 
 ## ✨ Features
 
+![Systemübersicht](docs/system.png)
+
 - 🤖 **KI-Verschlagwortung** – Bilder werden über eine OpenAI-kompatible API an ein lokales Vision-Modell gesendet
 - 🗂️ **Nicht-destruktiv** – Schlüsselwörter werden als `.txt`-Sidecar-Dateien neben den Bildern gespeichert
 - ⏭️ **Bereits verarbeitete überspringen** – Bilder mit vorhandener `.txt`-Datei werden nicht erneut verarbeitet

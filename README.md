@@ -17,6 +17,8 @@ TagVision connects to a local vision AI model, analyzes your images, generates d
 
 ## ✨ Features
 
+![System overview](docs/system.png)
+
 - 🤖 **AI keyword generation** – images are sent to a local vision model via OpenAI-compatible API
 - 🗂️ **Non-destructive** – keywords are saved as `.txt` sidecar files next to each image
 - ⏭️ **Skip existing** – images with an existing `.txt` file are never processed twice
