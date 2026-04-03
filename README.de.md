@@ -34,7 +34,7 @@ TagVision verbindet sich mit einem lokalen Vision-KI-Modell, analysiert Bilder, 
 
 | Verschlagworten | Suche | Einstellungen |
 |---|---|---|
-| ![Tab Verschlagworten](docs/screenshot-tagging.png) | ![Tab Suche](docs/screenshot-search.png) | ![Tab Einstellungen](docs/screenshot-settings.png) |
+| ![Tab Verschlagworten](docs/screenshot-tagging.png) | ![Tab Suche](docs/screenshot-search.png) | ![Tab Index](docs/screenshot-index.png) |
 
 > 📷 *Screenshots folgen — einfach die App starten und selbst ausprobieren!*
 

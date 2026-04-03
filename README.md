@@ -34,7 +34,7 @@ TagVision connects to a local vision AI model, analyzes your images, generates d
 
 | Tagging | Search | Settings |
 |---|---|---|
-| ![Tagging tab](docs/screenshot-tagging.png) | ![Search tab](docs/screenshot-search.png) | ![Settings tab](docs/screenshot-settings.png) |
+| ![Tagging tab](docs/screenshot-tagging.png) | ![Search tab](docs/screenshot-search.png) | ![Index tab](docs/screenshot-index.png) |
 
 > 📷 *Screenshots coming soon — run the app and see for yourself!*
 
