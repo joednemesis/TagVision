@@ -21,12 +21,26 @@ IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp", ".bmp"}
 DB_PATH = "picture_index.db"
 CONFIG_PATH = "config.json"
 
+DEFAULT_PROMPT_TEXT = (
+    "Analysiere dieses Bild und erstelle ausschließlich eine kommagetrennte Liste "
+    "mit deutschen Schlagworten (Keywords). "
+    "Kein Fließtext, keine Nummerierung, keine Erklärungen – nur Keywords."
+)
+
 DEFAULT_CONFIG = {
     "backend": "lm-studio",
     "base_url": "http://localhost:1234/v1",
     "api_key": "lm-studio",
     "image_folder": "",
     "language": "de",
+    "active_prompt_id": "default",
+    "system_prompts": [
+        {
+            "id": "default",
+            "name": "Standard Deutsch",
+            "text": DEFAULT_PROMPT_TEXT,
+        }
+    ],
 }
 
 
@@ -167,14 +181,10 @@ def make_thumbnail(image_path: str, max_size: int = 300) -> bytes:
     return buf.getvalue()
 
 
-def analyze_image(image_path: str, comfyui_prompt: str | None, model_name: str) -> str:
+def analyze_image(image_path: str, comfyui_prompt: str | None, model_name: str, system_prompt: str = "") -> str:
     data_url = image_to_base64(image_path)
 
-    user_text = (
-        "Analysiere dieses Bild und erstelle ausschließlich eine kommagetrennte Liste "
-        "mit deutschen Schlagworten (Keywords). "
-        "Kein Fließtext, keine Nummerierung, keine Erklärungen – nur Keywords."
-    )
+    user_text = system_prompt.strip() if system_prompt.strip() else DEFAULT_PROMPT_TEXT
     if comfyui_prompt:
         user_text += (
             f"\n\nDas Bild wurde mit folgendem Prompt erstellt (zur Unterstützung): "
@@ -211,12 +221,20 @@ def root():
 
 # ---- Einstellungen ----
 
+class PromptEntry(BaseModel):
+    id: str
+    name: str
+    text: str
+
+
 class SettingsModel(BaseModel):
     backend: str = "lm-studio"
     base_url: str = "http://localhost:1234/v1"
     api_key: str = "lm-studio"
     image_folder: str = ""
     language: str = "de"
+    active_prompt_id: str = "default"
+    system_prompts: list[PromptEntry] = []
 
 
 @app.get("/api/settings")
@@ -403,6 +421,10 @@ async def process_folder(
     async def event_stream():
         proc_state["paused"] = False
         proc_state["stopped"] = False
+        cfg = load_config()
+        prompts_list = cfg.get("system_prompts", [])
+        active_id = cfg.get("active_prompt_id", "")
+        sys_prompt_text = next((p["text"] for p in prompts_list if p["id"] == active_id), "")
 
         images = sorted(f for f in folder.iterdir() if f.suffix.lower() in IMAGE_EXTENSIONS)
         pending = [f for f in images if not f.with_suffix(".txt").exists()]
@@ -422,7 +444,7 @@ async def process_folder(
                 comfyui_prompt = extract_comfyui_prompt(str(img_path))
                 t_start = time.perf_counter()
                 keywords = await asyncio.to_thread(
-                    analyze_image, str(img_path), comfyui_prompt, model_name
+                    analyze_image, str(img_path), comfyui_prompt, model_name, sys_prompt_text
                 )
                 duration = round(time.perf_counter() - t_start, 1)
                 img_path.with_suffix(".txt").write_text(keywords, encoding="utf-8")

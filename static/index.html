@@ -224,6 +224,41 @@
 
     button.active-backend { background: #0f1724; color: #fff; border-color: #0f1724; }
     .hidden { display: none !important; }
+
+    /* System Prompts */
+    .prompt-item {
+      border: 1px solid #e5e7eb; border-radius: 8px; margin-bottom: .5rem;
+      padding: .5rem .75rem; display: flex; align-items: flex-start; gap: .5rem;
+      background: #fff; transition: border-color .15s, background .15s;
+    }
+    .prompt-item.active { border-color: #3b82f6; background: #eff6ff; }
+    .prompt-item.drag-over { border-color: #6366f1; border-style: dashed; }
+    .prompt-handle { cursor: grab; color: #9ca3af; font-size: 1.2rem; padding-top: 1px; user-select: none; }
+    .prompt-body { flex: 1; min-width: 0; }
+    .prompt-row { display: flex; align-items: center; gap: .35rem; }
+    .prompt-name-input {
+      flex: 1; border: none; background: transparent; font-size: .9rem;
+      font-weight: 500; color: #1f2937; outline: none; padding: 2px 4px;
+      border-radius: 4px; min-width: 0;
+    }
+    .prompt-name-input:focus { background: #f3f4f6; }
+    .prompt-active-badge {
+      font-size: .7rem; background: #3b82f6; color: #fff;
+      border-radius: 999px; padding: 1px 8px; white-space: nowrap; flex-shrink: 0;
+    }
+    .prompt-textarea {
+      width: 100%; margin-top: .4rem; font-size: .82rem; color: #374151;
+      border: 1px solid #e5e7eb; border-radius: 6px; padding: .4rem .6rem;
+      resize: vertical; font-family: inherit; line-height: 1.5;
+    }
+    .icon-btn {
+      background: none; border: 1px solid #e5e7eb; border-radius: 5px;
+      padding: 2px 7px; cursor: pointer; font-size: .8rem; color: #6b7280;
+      line-height: 1.5; flex-shrink: 0;
+    }
+    .icon-btn:hover { background: #f3f4f6; }
+    .icon-btn.danger:hover { background: #fee2e2; color: #dc2626; border-color: #fca5a5; }
+    .icon-btn.active-btn { background: #3b82f6; color: #fff; border-color: #3b82f6; }
   </style>
 </head>
 <body>
@@ -398,6 +433,14 @@
   </div>
 
   <div class="card">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:.75rem">
+      <h2 data-i18n="section_prompts" style="margin-bottom:0"></h2>
+      <button class="secondary" style="padding:.3rem .75rem;font-size:.85rem" data-i18n="btn_add_prompt" onclick="addPrompt()"></button>
+    </div>
+    <div id="prompt-list"></div>
+  </div>
+
+  <div class="card">
     <div class="row">
       <button data-i18n="btn_save_settings" onclick="saveSettings()"></button>
       <button class="secondary" data-i18n="btn_test_conn" onclick="testConnection()"></button>
@@ -451,6 +494,14 @@
       section_img_folder: "Standard-Bildordner",
       desc_img_folder: "Wird beim Start automatisch in \"Verschlagworten\" und \"Index\" vorausgefüllt.",
       section_language: "Sprache",
+      section_prompts: "Systemprompts",
+      btn_add_prompt: "+ Neuer Prompt",
+      badge_active: "aktiv",
+      prompt_name_ph: "Bezeichnung",
+      prompt_edit_title: "Text bearbeiten",
+      prompt_save_title: "Speichern",
+      prompt_activate_title: "Als aktiven Prompt verwenden",
+      prompt_delete_title: "Löschen",
       btn_save_settings: "Einstellungen speichern",
       // JS messages
       msg_not_connected: "nicht verbunden", msg_connecting: "Verbinde...",
@@ -506,6 +557,14 @@
       section_img_folder: "Default Image Folder",
       desc_img_folder: "Automatically pre-filled in \"Tagging\" and \"Index\" on startup.",
       section_language: "Language",
+      section_prompts: "System Prompts",
+      btn_add_prompt: "+ New Prompt",
+      badge_active: "active",
+      prompt_name_ph: "Name",
+      prompt_edit_title: "Edit text",
+      prompt_save_title: "Save",
+      prompt_activate_title: "Set as active prompt",
+      prompt_delete_title: "Delete",
       btn_save_settings: "Save Settings",
       // JS messages
       msg_not_connected: "not connected", msg_connecting: "Connecting...",
@@ -907,6 +966,10 @@
         .classList.toggle('active-backend', x === currentBackend);
     });
     document.getElementById('vllm-hint').classList.toggle('hidden', currentBackend !== 'vllm');
+    systemPrompts   = cfg.system_prompts   || [];
+    activePromptId  = cfg.active_prompt_id || (systemPrompts[0]?.id ?? '');
+    expandedPromptId = null;
+    renderPromptList();
     if (applyLanguage) setLang(cfg.language || 'de');
   }
 
@@ -918,11 +981,13 @@
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        backend:      currentBackend,
-        base_url:     document.getElementById('cfg-base-url').value.trim(),
-        api_key:      document.getElementById('cfg-api-key').value.trim(),
-        image_folder: document.getElementById('cfg-image-folder').value.trim(),
-        language:     currentLang,
+        backend:          currentBackend,
+        base_url:         document.getElementById('cfg-base-url').value.trim(),
+        api_key:          document.getElementById('cfg-api-key').value.trim(),
+        image_folder:     document.getElementById('cfg-image-folder').value.trim(),
+        language:         currentLang,
+        system_prompts:   systemPrompts,
+        active_prompt_id: activePromptId,
       })
     });
     const data = await res.json();
@@ -954,6 +1019,120 @@
       document.getElementById('lm-status-text').textContent =
         `${backendLabel()}: ${t('msg_connected')}`;
     }
+  }
+
+  // ---- System Prompts ----
+  let systemPrompts    = [];
+  let activePromptId   = '';
+  let expandedPromptId = null;
+  let dragSrcId        = null;
+
+  function escHtml(s) {
+    return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  function renderPromptList() {
+    const list = document.getElementById('prompt-list');
+    if (!list) return;
+    if (!systemPrompts.length) {
+      list.innerHTML = '<p style="color:#9ca3af;font-size:.85rem;padding:.25rem 0">–</p>';
+      return;
+    }
+    list.innerHTML = systemPrompts.map(p => `
+      <div class="prompt-item${p.id === activePromptId ? ' active' : ''}"
+           data-id="${p.id}" draggable="true"
+           ondragstart="promptDragStart(event,'${p.id}')"
+           ondragover="promptDragOver(event)"
+           ondrop="promptDrop(event,'${p.id}')"
+           ondragend="promptDragEnd(event)">
+        <div class="prompt-handle" title="Drag to reorder">⠿</div>
+        <div class="prompt-body">
+          <div class="prompt-row">
+            <input class="prompt-name-input" value="${escHtml(p.name)}"
+                   placeholder="${escHtml(t('prompt_name_ph'))}"
+                   oninput="updatePromptName('${p.id}',this.value)"
+                   onclick="event.stopPropagation()" />
+            ${p.id === activePromptId ? `<span class="prompt-active-badge">${escHtml(t('badge_active'))}</span>` : ''}
+            ${p.id !== activePromptId ? `<button class="icon-btn" title="${escHtml(t('prompt_activate_title'))}" onclick="selectPrompt('${p.id}')">✔</button>` : ''}
+            <button class="icon-btn${expandedPromptId === p.id ? ' active-btn' : ''}" title="${escHtml(t('prompt_edit_title'))}" onclick="togglePromptExpand('${p.id}')">✎</button>
+            ${expandedPromptId === p.id ? `<button class="icon-btn active-btn" title="${escHtml(t('prompt_save_title'))}" onclick="saveSettings();togglePromptExpand('${p.id}')">💾</button>` : ''}
+            <button class="icon-btn danger" title="${escHtml(t('prompt_delete_title'))}" onclick="deletePrompt('${p.id}')">✕</button>
+          </div>
+          <div${expandedPromptId === p.id ? '' : ' class="hidden"'}>
+            <textarea class="prompt-textarea" rows="5"
+                      oninput="updatePromptText('${p.id}',this.value)"
+                      onclick="event.stopPropagation()">${escHtml(p.text)}</textarea>
+          </div>
+        </div>
+      </div>`).join('');
+  }
+
+  function addPrompt() {
+    const id = 'p_' + Date.now();
+    systemPrompts.push({ id, name: '', text: '' });
+    expandedPromptId = id;
+    renderPromptList();
+    // focus the new name input
+    const el = document.querySelector(`[data-id="${id}"] .prompt-name-input`);
+    if (el) el.focus();
+  }
+
+  function deletePrompt(id) {
+    if (systemPrompts.length <= 1) return;
+    systemPrompts = systemPrompts.filter(p => p.id !== id);
+    if (activePromptId === id) activePromptId = systemPrompts[0]?.id ?? '';
+    if (expandedPromptId === id) expandedPromptId = null;
+    renderPromptList();
+  }
+
+  function selectPrompt(id) {
+    activePromptId = id;
+    renderPromptList();
+  }
+
+  function togglePromptExpand(id) {
+    expandedPromptId = expandedPromptId === id ? null : id;
+    renderPromptList();
+  }
+
+  function updatePromptName(id, val) {
+    const p = systemPrompts.find(x => x.id === id);
+    if (p) p.name = val;
+  }
+
+  function updatePromptText(id, val) {
+    const p = systemPrompts.find(x => x.id === id);
+    if (p) p.text = val;
+  }
+
+  function promptDragStart(e, id) {
+    dragSrcId = id;
+    e.currentTarget.style.opacity = '0.45';
+    e.dataTransfer.effectAllowed = 'move';
+  }
+
+  function promptDragOver(e) {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    document.querySelectorAll('.prompt-item').forEach(el =>
+      el.classList.toggle('drag-over', el.dataset.id !== dragSrcId && el === e.currentTarget)
+    );
+  }
+
+  function promptDrop(e, targetId) {
+    e.preventDefault();
+    if (dragSrcId === targetId) return;
+    const si = systemPrompts.findIndex(p => p.id === dragSrcId);
+    const ti = systemPrompts.findIndex(p => p.id === targetId);
+    const [moved] = systemPrompts.splice(si, 1);
+    systemPrompts.splice(ti, 0, moved);
+    renderPromptList();
+  }
+
+  function promptDragEnd(e) {
+    e.currentTarget.style.opacity = '1';
+    document.querySelectorAll('.prompt-item').forEach(el => el.classList.remove('drag-over'));
+    dragSrcId = null;
   }
 
   function applyFolderFromSettings() {
